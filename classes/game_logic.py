@@ -117,9 +117,9 @@ class Game:
         selected = []
 
         left = idx - 1
-        right = idx + 1
+        right = idx
 
-        while len(selected) < 10:
+        while len(selected) < 9:
             if left < 0 and right >= len(sorted_players):
                 break
 
@@ -150,7 +150,7 @@ class Game:
                         selected.append(sorted_players[right])
                     right += 1
 
-        if len(selected) < 10:
+        if len(selected) < 9:
             print("\033[31mNot enough players for full match!\033[0m")
         return selected
     
@@ -167,7 +167,7 @@ class Game:
         self.mergeSort(available_players, 0, (len(available_players) - 1))
 
         matched_players = self.find_match_players(available_players, playerOne)
-        
+
         self.players.extend(matched_players)
 
         self.play()
