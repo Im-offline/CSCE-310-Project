@@ -28,6 +28,4 @@ p4.print_stats()
 
 p2.ready_up(game)
 
-game.clear()
-
 p3.ready_up(game)

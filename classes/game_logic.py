@@ -2,7 +2,7 @@
 from classes import Player
 from pathlib import Path
 import pandas as pd
-from collections import deque
+import random
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -15,12 +15,12 @@ class Game:
 
         if player.matches_played <= 10:
             print('Simple')
-            self.matchmake_simple(player.match_making_region)
+            self._matchmake_simple(player.match_making_region)
         else:
             print('Complex')
-            self.matchmake_complex(player.match_making_region)
+            self._matchmake_complex(player.match_making_region)
 
-    def matchmake_simple(self, match_making_region):
+    def _matchmake_simple(self, match_making_region):
         #Greedy algorithm
         
         df = pd.read_csv(ROOT/"data/" / f"{match_making_region}.csv")
@@ -46,7 +46,7 @@ class Game:
 
         self.play()
 
-    def merge(self, list, left, mid, right):
+    def _merge(self, list, left, mid, right):
         n1 = mid - left + 1
         n2 = right - mid
 
@@ -81,15 +81,15 @@ class Game:
             j += 1
             k += 1
 
-    def mergeSort(self, list, left, right):
+    def _mergeSort(self, list, left, right):
         if left < right:
             mid = (left + right) // 2
 
-            self.mergeSort(list, left, mid)
-            self.mergeSort(list, mid + 1, right)
-            self.merge(list, left, mid, right)
+            self._mergeSort(list, left, mid)
+            self._mergeSort(list, mid + 1, right)
+            self._merge(list, left, mid, right)
 
-    def binary_search(self, players, target_mmr):
+    def _binary_search(self, players, target_mmr):
 
         low = 0
         high = len(players) - 1
@@ -109,10 +109,10 @@ class Game:
 
         return low
     
-    def find_match_players(self, sorted_players, player):
+    def _find_match_players(self, sorted_players, player):
         MAX_DIFFERENCE = 100
 
-        idx = self.binary_search(sorted_players, player.mmr)
+        idx = self._binary_search(sorted_players, player.mmr)
 
         selected = []
 
@@ -154,7 +154,7 @@ class Game:
             print("\033[31mNot enough players for full match!\033[0m")
         return selected
     
-    def matchmake_complex(self, match_making_region):
+    def _matchmake_complex(self, match_making_region):
         # Uses a combination of merge sort and binary search to find 9 players
         # within +- 100 mmr of player one.
         df = pd.read_csv(ROOT/"data/" / f"{match_making_region}.csv")
@@ -164,19 +164,60 @@ class Game:
         available_players = [Player(**row) for row in df.to_dict(orient = 'records')]
         available_players = [p for p in available_players if p.username != playerOne.username]
         
-        self.mergeSort(available_players, 0, (len(available_players) - 1))
+        self._mergeSort(available_players, 0, (len(available_players) - 1))
 
-        matched_players = self.find_match_players(available_players, playerOne)
+        matched_players = self._find_match_players(available_players, playerOne)
 
         self.players.extend(matched_players)
 
         self.play()
-
+    
+    def _clear(self):
+        self.players = []
+    
     def play(self):
-        print(self.players)
+        team1 = random.sample(self.players, k = 5)
+        for p in team1:
+            self.players.remove(p)
+        team2 = self.players
+
+        print("Starting Game...")
+
+        outcome = random.randint(1,2)
+
+        if outcome == 1: #team one wins
+            print("Team 1 wins!")
+            for p in team1:
+                reward = random.randint(1,5)
+                print(p.username + " gained " + str(reward) + " points")
+                p.update_mmr(reward)
+
+            print()
+
+            for p in team2:
+                loss = random.randint(1,5)
+                print(p.username + " lost " + str(loss) + " points")
+                p.update_mmr(loss)
+
+            print()
+
+        if outcome == 2: #team two wins
+            print("Team 2 wins!")
+            for p in team2:
+                reward = random.randint(1,5)
+                print(p.username + " gained " + str(reward) + " points")
+                p.update_mmr(reward)
+
+            print()
+
+            for p in team1:
+                loss = random.randint(1,5)
+                print(p.username + " lost " + str(loss) + " points")
+                p.update_mmr(loss)
+
+            print()
+        
+        self._clear()
 
     def print_players(self):
         print(self.players)
-
-    def clear(self):
-        self.players = []
