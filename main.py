@@ -7,7 +7,7 @@ p1 = Player("me")
 p2 = Player('you', 'NA-E')
 p3 = Player("VortexKing", "NA-E", 12, 1, 103)
 p4 = Player('bad name', 'Asia')
-
+"""
 p1.print_stats()
 p2.print_stats()
 p3.print_stats()
@@ -25,7 +25,7 @@ p4.update_mmr(-5)
 p4.update_rank(0)
 
 p4.print_stats()
-
+"""
 p2.ready_up(game)
 
 p3.ready_up(game)
