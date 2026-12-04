@@ -3,6 +3,7 @@ from classes import Player
 from pathlib import Path
 import pandas as pd
 import random
+import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -28,6 +29,9 @@ class Game:
 
         available_players = [Player(**row) for row in df.to_dict(orient = 'records')]
         playerOne = self.players[0]
+
+        if len(available_players) < 10:
+            sys.exit("\033[31mMatch canceled: Not enough players\033[0m")
 
         while len(self.players) < 10:
 
@@ -109,7 +113,7 @@ class Game:
 
         return low
     
-    def _find_match_players(self, sorted_players, player):
+    def _find_match_players(self, sorted_players: list[Player], player: Player):
         MAX_DIFFERENCE = 100
 
         idx = self._binary_search(sorted_players, player.mmr)
@@ -176,6 +180,9 @@ class Game:
         self.players = []
     
     def play(self):
+        if len(self.players) < 10:
+            sys.exit("\033[31mMatch canceled: Not enough players\033[0m")
+
         team1 = random.sample(self.players, k = 5)
         for p in team1:
             self.players.remove(p)
