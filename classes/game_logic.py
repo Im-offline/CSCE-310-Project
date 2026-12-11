@@ -165,11 +165,16 @@ class Game:
         df.columns = df.columns.str.strip().str.strip('"\'')        
         
         playerOne = self.players[0]
+
+        #Convert the DataFrame into a list of available players.
         available_players = [Player(**row) for row in df.to_dict(orient = 'records')]
+        #Remove playerOne from the list if they are in it. 
         available_players = [p for p in available_players if p.username != playerOne.username]
-        
+
+        #Sort players
         self._mergeSort(available_players, 0, (len(available_players) - 1))
 
+        #Find the relevant players
         matched_players = self._find_match_players(available_players, playerOne)
 
         self.players.extend(matched_players)
@@ -183,17 +188,28 @@ class Game:
         if len(self.players) < 10:
             sys.exit("\033[31mMatch canceled: Not enough players\033[0m")
 
+        #Calculate the maximum MMR difference for the lobby
+        max_mmr = max(player.mmr for player in self.players)
+        min_mmr = min(player.mmr for player in self.players)
+        print("Maximum MMR difference = ", (max_mmr - min_mmr))
+
         team1 = random.sample(self.players, k = 5)
         for p in team1:
             self.players.remove(p)
         team2 = self.players
+
+        #Calculates the average MMR for each team
+        team1_avg = sum(player.mmr for player in team1) / len(team1)
+        team2_avg = sum(player.mmr for player in team2) / len(team2)
+        print(f"Team 1 Average MMR: {team1_avg:.2f}")
+        print(f"Team 2 Average MMR: {team2_avg:.2f} \n")
 
         print("Starting Game...")
 
         outcome = random.randint(1,2)
 
         if outcome == 1: #team one wins
-            print("Team 1 wins!")
+            print("Team 1 wins!\n")
             for p in team1:
                 reward = random.randint(1,5)
                 print(p.username + " gained " + str(reward) + " points")
@@ -209,7 +225,7 @@ class Game:
             print()
 
         if outcome == 2: #team two wins
-            print("Team 2 wins!")
+            print("Team 2 wins!\n")
             for p in team2:
                 reward = random.randint(1,5)
                 print(p.username + " gained " + str(reward) + " points")
