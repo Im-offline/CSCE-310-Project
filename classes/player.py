@@ -1,4 +1,9 @@
 class Player:
+    """
+    Represents an individual player in the matchmaking system.
+    Stores account information, matchmaking region, ranking data, and hidden MMR
+    """
+
     def __init__(self, username: str, match_making_region: str = 'NA-W', matches_played: int = 0, rank: int = 0, mmr: int = 0):
         self.username = username
         self.match_making_region = match_making_region
@@ -7,6 +12,7 @@ class Player:
         self.mmr = mmr
 
     def __repr__(self):
+        #pretty print function used in some areas by the game object
         return (
             f"Player(username={self.username!r}, "
             f"region={self.match_making_region!r}, "
@@ -16,6 +22,7 @@ class Player:
         )
 
     def print_stats(self):
+        #display all the player's stats
         print("username = " + self.username)
         print("matchmaking region = " + self.match_making_region)
         print("matches played = " + str(self.matches_played))
@@ -39,4 +46,11 @@ class Player:
         self.mmr += mmr
 
     def ready_up(self, game):
+        """
+        Passthrough method to add this player to the 
+        queue managed by the Game class.
+        This exists instead of directly passing the player into the
+        queue because in real life the player is the one that
+        adds themselves to the queue, not the game.
+        """
         game.queue_player(self)
