@@ -1,4 +1,3 @@
-#in order to run this file from main, change 'from player' to 'from classes'
 from classes import Player
 from pathlib import Path
 import pandas as pd
