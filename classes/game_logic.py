@@ -41,8 +41,8 @@ class Game:
 
         #remove Player One from available_players if they are in it
         available_players = [Player(**row) for row in df.to_dict(orient = 'records')]
-        available_players = [p for p in available_players if p.username != playerOne.username]
         playerOne = self.players[0]
+        available_players = [p for p in available_players if p.username != playerOne.username]
 
         if len(available_players) < 10:
             sys.exit("\033[31mMatch canceled: Not enough players\033[0m")
