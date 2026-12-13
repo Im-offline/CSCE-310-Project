@@ -1,0 +1,391 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{float,caption}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{0.35em}
+\setlist{nosep}
+\renewcommand{\figurename}{Graph}
+\captionsetup{font=small,labelfont=bf}
+\newcommand{\field}[1]{\par\noindent\textbf{#1:}\ }
+\begin{document}
+\begin{center}
+{\large Remmer Buss, Logan Fletcher, Isabella Oceguera, Ansonia McIntire}\\[4pt]
+\{07373014, 49568244, 93092406, 01546293\}@huskers.unl.edu\\
+Department of Computer Science \& Engineering\\
+University of Nebraska--Lincoln
+\end{center}
+\begin{abstract}
+This project examines matchmaking systems used in live-service video games. It aims to improve the player experience by implementing a better version of skill-based matchmaking rather than engagement-based matchmaking. An algorithm to sort players by hidden skill levels and then match them with other players of similar skill will be used to improve player experience. There are two types of algorithms being used for this process: one is a Greedy algorithm, while the other combines Merge Sort and Binary Search. Both of these algorithms were thoroughly tested with large sets of data. We tested many extremes and edge cases, such as testing the lobby propagation using players who had zero matches played, hundreds of matches played, high MMR, and low MMR. Each one of these scenarios resulted in a full lobby with MMR ranges that were expected. It also tested the case of there not being enough players within range to fill a full game. This scenario correctly raised an error and stopped the queue process.
+
+\end{abstract}
+\section{Introduction \& Motivation}
+Engagement-based matchmaking is a system of matchmaking that focuses on keeping players online and engaged in a game. Engagement-based matchmaking prioritizes predicted player retention over competitive fairness by considering factors such as recent wins, losses, player performance, and the likelihood of a player discontinuing play (Wang et al., 2024). A skill-based matchmaking system focuses on pitting players against others of a similar skill level so the outcome is more dependent on each player's performance. Since the players are of similar skill levels, the game is also engaging and fun for the players who are being appropriately challenged by their opponents, rather than put into a match-up they are meant to lose or that is too easy for their skill level. Research conducted by Wang et al. (2024) demonstrates that player retention is influenced by both recent match outcomes and the roles players fill within their teams. As shown in Table~\ref{tab:churn}, players classified as main players who lost three consecutive games had a churn rate of 8.4\%, compared to 4.9\% for those who won three consecutive games. These findings demonstrate why game developers may consider factors beyond player skill when designing matchmaking algorithms. However, prioritizing engagement can cause game outcomes to become skewed by an algorithm rather than player skills; this hurts the player's trust, as they begin to believe the game is setting them up for certain failure or success, and it is not good for the game's longevity either, as when players feel frustrated by a game, player retention is lost.
+
+Implementing a system where a player's skill matters most rather than an engagement-based algorithm will help with player retention because they will have a fair and more enjoyable experience playing the game.
+
+
+\begin{table}[H]
+\centering
+\begin{tabular}{cllc}
+\toprule
+ID & Last 3 Outcomes & Last 3 Roles & Churn Rate \\
+\midrule
+1 & 2W+L $\mid$ W+2L & MMM & 4.0\%--5.1\% \\
+2 & 2W+L $\mid$ W+2L & 2M+S $\mid$ M+2S & 4.2\%--5.2\% \\
+3 & 2W+L $\mid$ W+2L & SSS & 4.9\%--5.7\% \\
+4 & WWW & MMM & 4.9\% \\
+5 & WWW & 2M+S $\mid$ M+2S & 3.9\%--5.3\% \\
+6 & WWW & SSS & 5.9\% \\
+7 & LLL & MMM & 8.4\% \\
+8 & LLL & 2M+S $\mid$ M+2S & 6.9\%--7.7\% \\
+9 & LLL & SSS & 6.2\% \\
+\bottomrule
+\end{tabular}
+\caption{The relationship between recent match outcomes, player roles, and churn rate. Reproduced from Wang et al. (2024, Table 2).}
+\label{tab:churn}
+\end{table}
+\section{Problem Description}
+\subsection{Problem Statement}
+The setting of our problem is the gamers playing our game all over the world, currently trying to play a ranked game. We sort the players by region in order to ensure they are close together to reduce latency. Our goal is to keep players engaged by creating fair matches and allowing them to express their skill rather than keep them engaged by handing them free wins. A challenge we encountered was how to properly gauge the skill level of a new player. To solve this problem, we used a tier-based system to group players into tiers of other similarly skilled players. The tiers are set up in a way that allows them to be a fairly accurate representation of a player's skill; however, this tier is not the only representation of a player's skill. Our algorithm aims to most accurately gauge a player's skill by examining their individual performance as opposed to how well they performed in a certain team. We assume that individual player accounts belong to one person only. By this we mean that a `bad' player does not have access to a `good' player's account or use a `good' player's account to make themself feel better at the game than they are. This assumption is reasonable because this type of action (account selling, account stealing, etc.) is generally not permitted under a game's EULA or TOS.
+
+The algorithm assumes the CSV file contains valid player information and that each player has an assigned MMR. It also assumes players from the same matchmaking region are eligible to play together. These assumptions are reasonable because the matchmaking system maintains player information organized by region, and missing fields are automatically filled in when missing.
+
+\subsection{Formal Problem Statement}
+
+\field{Input} A set of $n$ available players $P$, where each player has:
+
+A username, matchmaking region, number of matches played, a rank (0--100, corresponding to every 100 MMR), and a hidden MMR ranging from 0 to 10000 that reflects the player's perceived skill.
+
+A designated Player One $p\in P$ and two constraints:
+\begin{itemize}
+\item A maximum MMR difference of $+100$ MMR or $-100$ MMR from Player One.
+\item A maximum of 9 players other than Player One in the match.
+\end{itemize}
+\field{Output} A subset of players $S\subseteq P$, where $|S|\leq 9$, representing the opponents selected to play with the initiating player, Player One.
+\field{Objective} Minimize the total skill gap in any one game so that it is as fair as possible.
+\section{Solution}
+Our algorithms start when a player queues up. The initial player (who will henceforth be referred to as Player One) is added to a list of players that the game will actually use. The matchmaking algorithm uses that initial player's MMR (Matchmaking Rating) to find 9 additional players whose MMR is within 100 points of Player One's. This helps create balanced matches between players of similar skill levels.
+
+Our Greedy algorithm begins by reading in the players in the queue from our CSV file for one matchmaking region and adding them to the available players list, as well as taking the first player in the queue and using them as Player One. The Greedy algorithm then works by finding the player with the smallest skill gap from Player One and adding them to the match list. It repeats this process until it has 10 total players.
+
+For our divide-and-conquer algorithm, it starts by reading the CSV file containing available players in the same matchmaking region as Player One and stores them in a list. Once all the available players have been added to the list, it is sorted using Merge Sort based on MMR.
+
+Once sorted, the algorithm uses Binary Search to scan the list of available players for 9 others within 100 MMR of Player One. As players within 100 MMR of Player One are found, they are added to a list called Matched players. The search terminates when Matched players contains nine players. The Matched players are then added to the same list as Player One, and the actual gameplay takes over from there.
+
+\subsection{Pseudocode}
+\par\noindent\begin{minipage}{\linewidth}
+\noindent\textbf{Algorithm MatchmakeSimple(match\_making\_region)}\\[3pt]
+\begin{tabular}{@{}l@{}}
+\hspace*{1.1em}available\_players \(\leftarrow\) Load players from region \\
+\hspace*{1.1em}playerOne \(\leftarrow\) first player in match \\
+\hspace*{1.1em}If Length(available\_players) \(<\) 10 \\
+\hspace*{2.2em}Terminate match \\
+\hspace*{1.1em}While Length(match) \(<\) 10 \\
+\hspace*{2.2em}best\_player \(\leftarrow\) null \\
+\hspace*{2.2em}smallest\_gap \(\leftarrow\) \(\infty\) \\
+\hspace*{2.2em}For each player in available\_players \\
+\hspace*{3.3em}gap \(\leftarrow\) \textbar{}player.mmr - playerOne.mmr\textbar{} \\
+\hspace*{3.3em}If gap \(<\) smallest\_gap \\
+\hspace*{4.4em}smallest\_gap \(\leftarrow\) gap \\
+\hspace*{4.4em}best\_player \(\leftarrow\) player \\
+\hspace*{2.2em}Add best\_player to match \\
+\hspace*{2.2em}Remove best\_player from available\_players \\
+\hspace*{1.1em}Start match \\
+\end{tabular}
+\end{minipage}\par\medskip
+
+\par\noindent\begin{minipage}{\linewidth}
+\noindent\textbf{Algorithm MergeSort(list, left, right)}\\[3pt]
+\begin{tabular}{@{}l@{}}
+\hspace*{1.1em}If left \(<\) right \\
+\hspace*{2.2em}mid \(\leftarrow\) (left + right) / 2 \\
+\hspace*{2.2em}MergeSort(list, left, mid) \\
+\hspace*{2.2em}MergeSort(list, mid + 1, right) \\
+\hspace*{2.2em}Merge(list, left, mid, right) \\
+\end{tabular}
+\end{minipage}\par\medskip
+
+\par\noindent\begin{minipage}{\linewidth}
+\noindent\textbf{Algorithm Merge(list, left, mid, right)}\\[3pt]
+\begin{tabular}{@{}l@{}}
+\hspace*{1.1em}Split list into left and right subarrays \\
+\hspace*{1.1em}Repeatedly compare the next player's MMR in each subarray \\
+\hspace*{1.1em}Copy the smaller MMR into the original list \\
+\hspace*{1.1em}Append any remaining elements \\
+\end{tabular}
+\end{minipage}\par\medskip
+
+\par\noindent\begin{minipage}{\linewidth}
+\noindent\textbf{Algorithm BinarySearch(players, target\_mmr)}\\[3pt]
+\begin{tabular}{@{}l@{}}
+\hspace*{1.1em}low \(\leftarrow\) 0, high \(\leftarrow\) Length(players) - 1 \\
+\hspace*{1.1em}While low \(\leq\) high \\
+\hspace*{2.2em}mid \(\leftarrow\) (low + high) / 2 \\
+\hspace*{2.2em}If players[mid].mmr = target\_mmr \\
+\hspace*{3.3em}Return mid \\
+\hspace*{2.2em}Else If players[mid].mmr \(<\) target\_mmr \\
+\hspace*{3.3em}low \(\leftarrow\) mid + 1 \\
+\hspace*{2.2em}Else \\
+\hspace*{3.3em}high \(\leftarrow\) mid - 1 \\
+\hspace*{1.1em}Return low \\
+\end{tabular}
+\end{minipage}\par\medskip
+
+\par\noindent\begin{minipage}{\linewidth}
+\noindent\textbf{Algorithm FindMatchPlayers(sorted\_players, player)}\\[3pt]
+\begin{tabular}{@{}l@{}}
+\hspace*{1.1em}MAX\_DIFFERENCE \(\leftarrow\) 100 \\
+\hspace*{1.1em}idx \(\leftarrow\) BinarySearch(sorted\_players, player.mmr) \\
+\hspace*{1.1em}left \(\leftarrow\) idx - 1 \\
+\hspace*{1.1em}right \(\leftarrow\) idx \\
+\hspace*{1.1em}selected \(\leftarrow\) EmptyList() \\
+\hspace*{1.1em}While Length(selected) \(<\) 9 \\
+\hspace*{2.2em}Choose the valid player closest in MMR from either side \\
+\hspace*{2.2em}If candidate's MMR difference \(>\) MAX\_DIFFERENCE \\
+\hspace*{3.3em}Break \\
+\hspace*{2.2em}Add candidate to selected \\
+\hspace*{2.2em}Move the corresponding pointer \\
+\hspace*{1.1em}Return selected \\
+\end{tabular}
+\end{minipage}\par\medskip
+
+\par\noindent\begin{minipage}{\linewidth}
+\noindent\textbf{Algorithm MatchmakeComplex(match\_making\_region)}\\[3pt]
+\begin{tabular}{@{}l@{}}
+\hspace*{1.1em}available\_players \(\leftarrow\) Load players from region \\
+\hspace*{1.1em}playerOne \(\leftarrow\) initiating player \\
+\hspace*{1.1em}Remove playerOne from available\_players if they exist in available\_players \\
+\hspace*{1.1em}MergeSort(available\_players) \\
+\hspace*{1.1em}matched\_players \(\leftarrow\) FindMatchPlayers(available\_players, playerOne) \\
+\hspace*{1.1em}Add matched\_players to match \\
+\hspace*{1.1em}Start match \\
+\end{tabular}
+\end{minipage}\par\medskip
+
+
+\Needspace{5\baselineskip}
+\subsection*{Algorithm Analysis: Simple Matchmaking System}
+\field{Overall Algorithm} MatchmakeSimple
+\field{Input Size ($n$)} The total number of players loaded from \texttt{match\_making\_region} into\linebreak \texttt{available\_players}.
+\field{Basic Operation} The MMR difference calculation and comparison (\texttt{gap} $\leftarrow |\texttt{player.mmr}-\texttt{playerOne.mmr}|$) and (If \texttt{gap} $<$ \texttt{smallest\_gap}) inside the innermost For loop.
+\field{Case Analyzed} Worst-case execution ($n\geq 10$) because the inner loop scans every remaining player in \texttt{available\_players} regardless of MMR values.
+\field{Total Cost Function}
+Assuming playerOne is already placed into the match:
+\begin{enumerate}
+\item Loading $n$ players into \texttt{available\_players}: $c_1 n$.
+\item Assigning playerOne and checking length(available\_players) $<10$: $c_2$.
+\item Outer While loop runs 9 times ($i=1$ to 9). On iteration $i$, the inner For loop scans $n-i$ remaining players:
+\[
+\sum_{i=1}^{9}\sum_{j=1}^{n-i}1=\sum_{i=1}^{9}(n-i)=9n-\frac{9(10)}{2}=9n-45.
+\]
+\item Removing best\_player from an array-backed list of size $n-i$ requires shifting elements, taking at most $9n-45$ shifts across the 9 iterations: $c_3(9n-45)$.
+\item Starting the match: $c_4$.
+\end{enumerate}
+\begin{align*}
+T(n)&=(9n-45)+c_3(9n-45)+c_1n+(c_2+c_4)\\
+&=(9+9c_3+c_1)n-(45+45c_3-c_2-c_4).
+\end{align*}
+\field{Asymptotic Bound} As $n\to\infty$, the linear $n$ term dominates the constant terms:
+\[\lim_{n\to\infty}\frac{T(n)}{n}=9+9c_3+c_1>0.\]
+\field{Overall Worst-Case Running Time}
+\[T(n)\in\Theta(n).\]
+\field{Space Complexity}
+\par\textbf{Total Space:} $\Theta(n)$ to store the available\_players list of $n$ objects in memory.
+\par\textbf{Auxiliary Space:} $\Theta(1)$, since match holds at most 10 player references and scalar variables use constant space.
+
+\Needspace{5\baselineskip}
+\subsection*{Algorithm Analysis: Complex Matchmaking System}
+\subsubsection*{1. MergeSort and Merge}
+\field{Input Size ($n$)} There are $n$ elements passed into the MergeSort and Merge functions to be sorted by MMR.
+\field{Basic Operation} The basic operation is the comparison (if L[i].mmr $\leq$ R[j].mmr) that occurs in the merge step.
+\field{Case Analyzed} Worst-case execution happens when elements in the two subarrays alternate in value, causing every element to need to be compared. Ex: Left subarray (1, 3, 5, 7), Right subarray (2, 4, 6, 8).
+\field{Recurrence Relation} For $n>1$, MergeSort divides the list into two halves of size $n/2$ and calls Merge, which at most performs $n-1$ comparisons to merge the two sorted halves. Assuming $n=2^k$:
+\[C_{\mathrm{sort}}(n)=2C_{\mathrm{sort}}\left(\frac n2\right)+(n-1),\qquad C_{\mathrm{sort}}(1)=0.\]
+\field{Asymptotic Bound}
+\[C_{\mathrm{sort}}(n)=n\log_2 n-n+1\in\Theta(n\log n).\]
+
+\subsubsection*{2. Binary Search}
+\field{Input Size ($n$)} The length of the players array is $n$.
+\field{Basic Operation} The three-way comparison of players[mid].mmr against target\_mmr inside the while loop.
+\field{Case Analyzed} Worst-case execution occurs when target\_mmr is not found on the final step.
+\field{Recurrence Relation} Each iteration compares the middle element and discards at least half of the remaining search space, leaving at most $\lfloor n/2\rfloor$ elements. Assuming $n=2^k$:
+\[C_{\mathrm{search}}(n)=C_{\mathrm{search}}(\lfloor n/2\rfloor)+1,\qquad C_{\mathrm{search}}(1)=1.\]
+\field{Asymptotic Bound}
+\[C_{\mathrm{search}}(n)=\lfloor\log_2 n\rfloor+1\in\Theta(\log n).\]
+
+\subsubsection*{3. FindMatchPlayers}
+\field{Input Size ($n$)} The length of sorted\_players is $n$.
+\field{Basic Operation} Comparing the MMR differences of the left and right candidates and checking them against MAX\_DIFFERENCE.
+\field{Case Analyzed} Worst-case execution occurs when at least 9 valid opponents exist within 100 MMR, making the loop run through all 9 iterations.
+\field{Cost Function}
+\begin{enumerate}
+\item Binary search runs only once for $\log_2 n+1$ operations.
+\item The While length(selected) $<9$ loop runs at most 9 times. Each iteration of the loop only performs $O(1)$ comparisons and updates.
+\end{enumerate}
+\[C_{\mathrm{find}}(n)=(\lfloor\log_2 n\rfloor+1)+9=\lfloor\log_2 n\rfloor+10.\]
+\field{Asymptotic Bound}
+\[C_{\mathrm{find}}(n)\in\Theta(\log n).\]
+
+\field{Overall Algorithm} MatchmakeComplex
+\field{Input Size ($n$)} The total number of players loaded from match\_making\_region into available\_players.
+\field{Basic Operation} The MMR comparison inside MergeSort, which asymptotically dominates all other operations.
+\field{Case Analyzed} Worst-case execution $n\geq10$ with at least 9 valid matches.
+\field{Total Cost Function}
+\begin{enumerate}
+\item Loading $n$ players into available\_players: $c_1 n$.
+\item Finding and removing playerOne with a linear scan and array shift: $c_2 n$.
+\item Sorting available\_players by MergeSort: $n\log_2 n-n+1$.
+\item Selecting 9 players through FindMatchPlayers: $\log_2(n-1)+10$.
+\item Adding matched\_players to match: $c_3$.
+\end{enumerate}
+\begin{align*}
+T(n)={}&(n\log_2 n-n+1)+\lfloor\log_2(n-1)\rfloor\\
+&+(c_1+c_2)n+(10+c_3).
+\end{align*}
+\field{Asymptotic Bound}
+\[\lim_{n\to\infty}\frac{T(n)}{n\log_2 n}=1>0.\]
+\field{Overall Worst-Case Running Time}
+\[T(n)\in\Theta(n\log n).\]
+\field{Space Complexity}
+\par\textbf{Total Space:} $\Theta(n)$ to store the available\_players list of $n$ player records in memory.
+\par\textbf{Auxiliary Space:} $\Theta(n)$. During execution, MergeSort creates temporary left and right subarrays during the Merge step that require up to $n$ units of extra memory, along with $\Theta(\log n)$ call-stack frames for the recursion depth. The selected and match lists hold at most 10 player references $\Theta(1)$.
+
+\textbf{Greedy Algorithm:} Time $O(n)$; Space  $O(n)$. The inner for loop of the Greedy algorithm scans through every remaining player in available\_players, taking  $O(n)$ time, and causing the algorithm to take $O(n)$ time as well. It takes $O(n)$ space because it stores available\_players of size n, so it takes  $O(n)$ space as well.
+
+\textbf{Merge Sort and Binary Search Algorithm:} Time $O(n\log n)$; Space $O(n)$. Reading the CSV and creating the queue both require $O(n)$ time and space. Then using Merge Sort to sort all available players by MMR occurs in $O(n\log n)$ time and $O(n)$ space. Player selection, where the Binary Search goes through the sorted list looking for players within the correct skill margins, takes $O(\log n)$ time and $O(1)$ space. So these steps together make the algorithm run in $O(n\log n)$ time and $O(n)$ space.
+
+\section{Implementation \& Simulations}
+The matchmaking system was implemented in Python using custom-built Player and Game classes. The Pandas library is used to read player data from CSV files based on the initiating player's matchmaking region. The Random library was used to simulate a very simple game logic implementation with random team formation, a coin toss on which team wins, and random MMR gains/losses.
+
+Two matchmaking algorithms were implemented:
+
+\begin{itemize}
+\item \textbf{Greedy Algorithm:} Used for players who have played ten or fewer matches. The algorithm repeatedly searches the available players and selects the player with the smallest MMR difference from the initiating player until nine additional players have been selected. This algorithm does not have a cap on the MMR difference.
+
+\item \textbf{Divide-and-Conquer Algorithm:} Used for players who have played more than ten matches. The algorithm uses Merge Sort to sort players by MMR, Binary Search to locate the initiating player's MMR, and a two-pointer approach to select the nine closest players within a 100 MMR difference.
+
+\end{itemize}
+Once ten players are selected, they are randomly divided into two teams of five. The simulation randomly determines the winning team. Random MMR gains/losses are then distributed to players on the winning and losing teams, respectively. A gain or loss ranges from 1 to 5 points.
+
+\subsection{Datasets}
+The datasets used in this project are considered synthetic data. The data was generated with the use of ChatGPT to simulate a real-world player database. Initially, we prompted ChatGPT to generate a CSV file containing 30 player records, each with a random username, number of matches played, rank, and MMR. We provided ChatGPT with our specified numerical ranges to ensure it stayed within our bounds. We created one of these files for each of our four matchmaking regions. Later, after our algorithms were more complete, we had ChatGPT generate files that contained 40,000 individual player records. All AI-generated data was reviewed to ensure valid ranges, realistic distributions, no missing fields, and that a player's rank number was properly generated.
+
+\subsection{Experimental Results}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[
+width=0.96\linewidth,height=0.57\linewidth,
+title={Runtime Comparison: Greedy vs. Divide and Conquer},
+xlabel={Input size (number of available players)},
+ylabel={Average running time (milliseconds)},
+legend pos=north west, grid=both, minor grid style={gray!15},
+major grid style={gray!30}, scaled x ticks=false,
+xtick={0,10000,20000,30000,40000,50000,60000,70000,80000},
+xticklabel style={font=\scriptsize}, tick label style={font=\small},
+/pgf/number format/1000 sep={}, ymin=0.5, ymax=320,
+]
+\addplot+[blue!65!black,thick,mark=*] coordinates {
+(1000,0.685) (2500,1.505) (5000,2.934) (10000,6.689)
+(20000,12.473) (40000,25.053) (80000,50.416)};
+\addlegendentry{Greedy}
+\addplot+[orange,thick,mark=square*] coordinates {
+(1000,1.366) (2500,3.759) (5000,8.872) (10000,21.766)
+(20000,42.595) (40000,112.374) (80000,234.741)};
+\addlegendentry{Divide and Conquer}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Runtime Comparison}
+\label{fig:runtime}
+\end{figure}
+This graph shows how both algorithms' runtimes are affected as input size gets larger. Greedy is shown to be more time-efficient as the data gets larger compared to Divide-and-Conquer.
+
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}l r *{3}{>{\centering\arraybackslash}X}@{}}
+\toprule
+Test Case & PlayerOne MMR & Team 1 Average MMR & Team 2 Average MMR & Average Maximum Difference \\
+\midrule
+Low MMR & 243 & 247.5 & 247.4 & 8.7 \\
+Mid MMR & 4040 & 4089 & 4087.6 & 8 \\
+High MMR & 8450 & 8437.6 & 8437 & 9.1 \\
+\bottomrule
+\end{tabularx}
+\caption{Average MMR Comparison}
+\label{tab:mmr}
+\end{table}
+This table compares the average MMR of each team across low-, mid-, and high-skill matchmaking scenarios. In all three cases, the average MMR of both teams is nearly identical, with differences of less than two MMR. The average Maximum Difference within the lobby remained between 8 and 10, indicating that the players in each match all had very similar skill levels. These results show that the matchmaking algorithm consistently produces balanced lobbies regardless of the skill level of the initiating player.
+
+
+\begin{table}[H]
+\centering
+\begin{tabular}{rrr}
+\toprule
+Input Size (Players) & Greedy (ms) & Divide and Conquer (ms) \\
+\midrule
+1,000 & 0.685 & 1.366 \\
+2,500 & 1.505 & 3.759 \\
+5,000 & 2.934 & 8.872 \\
+10,000 & 6.689 & 21.766 \\
+20,000 & 12.473 & 42.595 \\
+40,000 & 25.053 & 112.374 \\
+80,000 & 50.416 & 234.741 \\
+\bottomrule
+\end{tabular}
+\caption{Runtime Comparison Results}
+\label{tab:runtime}
+\end{table}
+\noindent\textbf{Greedy Algorithm:} $\Theta(n)$ because it selects a fixed number of players using linear search.
+
+\noindent\textbf{Divide-and-Conquer Algorithm:} $\Theta(n\log n)$ because the algorithm will sort the players before it selects the matches.
+
+Both the Greedy Algorithm and the Divide-and-Conquer algorithm were tested using several input sizes (1000 -  80,000) with five trials per size using the same input. Table~\ref{tab:runtime} (Runtime Comparison Results) and Graph~\ref{fig:runtime} (Runtime Comparison) demonstrate the average running time for each algorithm compared to the input size n. As shown in the graph and table, the Greedy algorithm ran faster and averaged 50.416 ms at 80,000 players compared to the Divide-and-Conquer algorithm, which averaged 234.741 ms per 80,000 players. As the input gets larger, the Greedy Algorithm runs faster than the Divide-and-Conquer algorithm. These results align with their time complexities $\Theta(n)$ and $\Theta(n\log n)$ . These differences are shown clearly in Graph~\ref{fig:runtime} (Runtime Comparison) and Table~\ref{tab:runtime} (Runtime Comparison Results).
+
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}Xcc@{}}
+\toprule
+Operation & Greedy & Divide and Conquer \\
+\midrule
+Sorting comparisons & 0 & Approximately 120,000 \\
+Binary search iterations & 0 & Approximately 13 \\
+MMR difference calculations & 89,964 & Approximately 18 \\
+Overall time complexity (fixed match size) & $O(n)$ & $O(n\log n)$ \\
+\bottomrule
+\end{tabularx}
+\caption{Algorithm Operation Comparison}
+\label{tab:ops}
+\end{table}
+Although the divide-and-conquer algorithm is slower for a single matchmaking request because of the sorting step, maintaining a continuously sorted player pool would allow multiple matchmaking requests to reuse the sorted data. In that scenario, player selection would require only $\Theta(\log n)$ search plus constant-time neighbor expansion, potentially making it more scalable in a live service environment.
+
+\section{Discussion}
+Our project builds a full hidden MMR system that is updated after every match a player plays and offers a second rating different from the traditional player rank to properly quantify player skill. Our algorithm is less complex than algorithms that focus on engagement rather than skill, which helps with keeping queue times down. The results reveal that our hidden-MMR matchmaking implementation can efficiently generate balanced lobbies while maintaining acceptable queue times.
+
+We believe that when players feel more challenged and that their skill level has a significant impact on the outcome of the game, they will be happier playing and keep playing for longer. In the future, we would like to improve upon our algorithm as we see its effect on player retention. If the players believe skill differences present in the games are still too wide, we can narrow our margins to keep the skill differences in games even smaller. Watching player retention and player feedback will help us determine necessary future changes. Some possible improvements to be added would be to reuse the data that was sorted when running our complex algorithm to cut down a significant amount of run time, as shown in Table~\ref{tab:ops}. We also want to continue working on our complex algorithm to make it more time-efficient. Currently, our simple algorithm is more time-efficient than our complex algorithm, as shown in Graph~\ref{fig:runtime} and Table~\ref{tab:runtime}. The balancing effectiveness of the matchmaking algorithm is demonstrated by the results shown in Table~\ref{tab:mmr}. Across low-, mid-, and high-MMR test cases, the average MMRs of Team 1 and Team 2 remained almost identical, while the average maximum MMR difference within the lobby stayed under 10. These results show the algorithms consistently create fair matches between players of similar skills. If player feedback shows that players are constantly fighting the same people, we could widen the maximum MMR difference to diversify matchups.
+
+\section{Conclusion}
+We implemented a more efficient and fair matchmaking algorithm intended to improve player experience and retention. Our algorithm focuses on a hidden MMR rating that quantifies a player's skill and matches them with players of a similar MMR. We use two different algorithms: a Greedy algorithm intended to gauge new players' skill, and a Merge Sort plus Binary Search intended to match veteran players with other veterans of similar skill. We will monitor player retention and feedback in the future and adjust our algorithm to best improve player experience.
+
+
+\Needspace{12\baselineskip}
+\begin{thebibliography}{9}
+\bibitem{wang2024} Wang, K., Liu, H., Hu, Z., Feng, X., Zhao, M., Zhao, S., Wu, R., Shen, X., Lv, T., \& Fan, C. (2024). EnMatch: Matchmaking for better player engagement via neural combinatorial optimization. \textit{Proceedings of the AAAI Conference on Artificial Intelligence, 38}(8), 9098--9106. \url{https://doi.org/10.1609/aaai.v38i8.28760}
+\bibitem{project} CSCE 310 Project Group, ``CSCE-310 Project,'' GitHub, 2026. [Online]. Available: \url{https://github.com/Im-offline/CSCE-310-Project}. [Accessed: Dec. 7, 2026].
+\bibitem{chatgpt} OpenAI, ChatGPT (GPT-6.2), ``Matchmaking algorithm experimental analysis and visualization,'' Dec. 7, 2026. [Online]. Available: \url{https://chatgpt.com/}.
+\end{thebibliography}
+\end{document}
