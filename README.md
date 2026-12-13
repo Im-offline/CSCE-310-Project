@@ -134,8 +134,8 @@ The benchmark uses Python's `time.perf_counter()` function to measure the execut
 Example output:
 
 ```text
-Greedy runtime: 25.3 ms
-Complex runtime: 112.4 ms
+Greedy runtime: 41 ms
+Complex runtime: 89.5 ms
 ```
 
 The datasets used during development contained up to 40,000 synthetic player records per matchmaking region. Runtime measurements reported in the project report were collected using datasets ranging from 1,000 to 80,000 players and averaged across multiple trials.
@@ -246,49 +246,6 @@ The script:
 - Verified matched players were selected from the correct MMR range.
 
 This script was used for functional testing during development and is not part of the final application workflow.
-
----
-
-## Performance Evaluation
-
-Performance testing was conducted as part of the project report.
-
-### Dataset
-
-Synthetic player datasets were generated for testing. Input sizes included:
-
-- 1,000 players
-- 2,500 players
-- 5,000 players
-- 10,000 players
-- 20,000 players
-- 40,000 players
-- 80,000 players
-
-Each algorithm was tested using five trials per dataset size, and the average runtime was recorded.
-
-### Runtime Results
-
-| Input Size | Greedy (ms) | Divide and Conquer (ms) |
-|------------|------------|------------|
-| 1,000 | 0.685 | 1.366 |
-| 2,500 | 1.505 | 3.759 |
-| 5,000 | 2.934 | 8.872 |
-| 10,000 | 6.689 | 21.766 |
-| 20,000 | 12.473 | 42.595 |
-| 40,000 | 25.053 | 112.374 |
-| 80,000 | 50.416 | 234.741 |
-
-### Results
-
-The Greedy algorithm consistently ran faster than the Divide-and-Conquer implementation.
-
-This aligns with the theoretical time complexities:
-
-- Greedy Matchmaking: Θ(n)
-- Merge Sort + Binary Search Matchmaking: Θ(n log n)
-
-Although the Divide-and-Conquer algorithm is slower for a single matchmaking request due to the sorting step, maintaining a continuously sorted player pool could improve scalability for repeated matchmaking requests.
 
 ---
 
